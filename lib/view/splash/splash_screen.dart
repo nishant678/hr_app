@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hr_app/bloc/location_bloc/location_bloc.dart';
 import 'package:hr_app/configs/theme/app_colors.dart';
 import 'package:hr_app/services/session_manager/session_controller.dart';
+import 'package:hr_app/services/master_data/master_data_service.dart';
 import 'package:hr_app/view/bottombar/bottom_navigation_bar.dart';
 import 'package:hr_app/view/login/login_screen.dart';
 
@@ -31,6 +32,15 @@ class _SplashScreenState extends State<SplashScreen> {
   _navigate() async {
     await Future.delayed(const Duration(seconds: 2));
     await SessionController().getUserFromPreference();
+    if (SessionController.isLogin == true) {
+      try {
+        await MasterDataService().sync();
+      } catch (e) {
+        // Attendance always refreshes policy before submitting, so stale cache
+        // cannot bypass a newly enabled face-verification requirement.
+        debugPrint('Master data refresh deferred: $e');
+      }
+    }
     if (!mounted) return;
     Navigator.pushReplacement(
       context,

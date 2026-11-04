@@ -52,8 +52,9 @@ class _BottomBarState extends State<BottomBar> {
     _scaffoldKey.currentState?.openDrawer();
   }
 
-  void _handleLogout() {
-    SessionController().clearSession();
+  Future<void> _handleLogout() async {
+    await SessionController().clearSession();
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -170,18 +171,20 @@ class _NavItem extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Icon(
-                  active ? activeIcon : icon,
-                  color: color,
-                  size: 24.sp,
-                ),
+                Icon(active ? activeIcon : icon, color: color, size: 24.sp),
                 if (badgeCount != null && badgeCount! > 0)
                   Positioned(
                     right: -6.w,
                     top: -4.h,
                     child: Container(
-                      padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.h),
-                      constraints: BoxConstraints(minWidth: 16.w, minHeight: 16.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 5.w,
+                        vertical: 1.h,
+                      ),
+                      constraints: BoxConstraints(
+                        minWidth: 16.w,
+                        minHeight: 16.h,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.navBadge,
                         borderRadius: BorderRadius.circular(10.r),

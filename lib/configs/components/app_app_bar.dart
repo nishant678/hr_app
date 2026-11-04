@@ -27,7 +27,7 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Text(
         title,
         style: AppTextStyles.h3.copyWith(
-          color: fg,
+          color: AppColors.primary,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -40,14 +40,11 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
         preferredSize: const Size.fromHeight(1),
         child: Container(height: 1, color: AppColors.divider),
       ),
-      leading: leading ??
+      leading:
+          leading ??
           (showBackButton
               ? IconButton(
-                  icon: Icon(
-                    Icons.arrow_back_ios_new,
-                    size: 18,
-                    color: fg,
-                  ),
+                  icon: Icon(Icons.arrow_back_ios_new, size: 18, color: fg),
                   onPressed: () {
                     if (Navigator.canPop(context)) {
                       Navigator.pop(context);

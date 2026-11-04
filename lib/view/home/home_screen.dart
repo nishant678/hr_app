@@ -13,7 +13,7 @@ import 'package:hr_app/repository/attendance_api/attendance_http_api_repository.
 import 'package:hr_app/services/location/address_service.dart';
 import 'package:hr_app/view/attendance/attendance_screen.dart';
 import 'package:hr_app/view/expense/expense_screen.dart';
-import 'package:hr_app/view/face_checkin/face_check_in_screen.dart';
+import 'package:hr_app/services/face_attendance/attendance_action_service.dart';
 import 'package:hr_app/view/leave/apply_leave_screen.dart';
 import 'package:hr_app/view/salary_slip/salary_slip_screen.dart';
 import 'package:intl/intl.dart';
@@ -30,6 +30,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _attendanceRepo = AttendanceHttpApiRepository();
   final _addressService = AddressService();
+  final _attendanceActions = AttendanceActionService();
+  bool _attendanceBusy = false;
 
   AttendanceModel? _todayRecord;
   bool _loadingAttendance = true;
@@ -83,60 +85,43 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _handleCheckIn() async {
-    await _fetchCurrentLocation();
-    if (!mounted) return;
+  Future<void> _handleCheckIn() => _recordAttendance(isCheckOut: false);
+  Future<void> _handleCheckOut() => _recordAttendance(isCheckOut: true);
 
-    final verified = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => FaceCheckInScreen(
-          latitude: _currentLat,
-          longitude: _currentLng,
-          locationAddress: _currentAddress.isNotEmpty ? _currentAddress : null,
-        ),
-      ),
-    );
-
-    if (verified == true) {
-      _fetchTodayAttendance();
+  Future<void> _recordAttendance({required bool isCheckOut}) async {
+    if (_attendanceBusy) return;
+    setState(() => _attendanceBusy = true);
+    try {
+      await _fetchCurrentLocation();
+      if (!mounted) return;
+      final recorded = await _attendanceActions.perform(
+        context,
+        isCheckOut: isCheckOut,
+        latitude: _currentLat,
+        longitude: _currentLng,
+        locationAddress: _currentAddress.isEmpty ? null : _currentAddress,
+      );
+      if (recorded) {
+        await _fetchTodayAttendance();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isCheckOut ? 'Check-out successful' : 'Check-in successful',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Check-in successful'),
-            backgroundColor: Colors.green,
-          ),
+          SnackBar(content: Text('$error'), backgroundColor: Colors.red),
         );
       }
-    }
-  }
-
-  Future<void> _handleCheckOut() async {
-    await _fetchCurrentLocation();
-    if (!mounted) return;
-
-    final verified = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => FaceCheckInScreen(
-          isCheckOut: true,
-          latitude: _currentLat,
-          longitude: _currentLng,
-          locationAddress: _currentAddress.isNotEmpty ? _currentAddress : null,
-        ),
-      ),
-    );
-
-    if (verified == true) {
-      _fetchTodayAttendance();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Check-out successful'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+    } finally {
+      if (mounted) setState(() => _attendanceBusy = false);
     }
   }
 
@@ -320,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           SizedBox(height: 16.h),
-          if (_loadingAttendance)
+          if (_loadingAttendance || _attendanceBusy)
             const AppShimmer(child: SummaryCardShimmer())
           else if (_isCheckedOut)
             _buildAttendanceCompleteState()

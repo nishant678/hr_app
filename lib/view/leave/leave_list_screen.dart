@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hr_app/configs/components/shimmer_loading.dart';
 import 'package:hr_app/configs/theme/app_colors.dart';
+import 'package:hr_app/configs/theme/app_dimensions.dart';
 import 'package:hr_app/configs/theme/app_text_styles.dart';
 import 'package:hr_app/model/leave/leave_model.dart';
 import 'package:hr_app/repository/leave_api/leave_http_api_repository.dart';
@@ -72,36 +73,56 @@ class _LeaveListScreenState extends State<LeaveListScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Leave', style: AppTextStyles.h3),
-        backgroundColor: AppColors.primary,
+        title: Text(
+          'Leave',
+          style: AppTextStyles.h3.copyWith(color: AppColors.primary),
+        ),
+        centerTitle: true,
+        backgroundColor: AppColors.white,
         foregroundColor: AppColors.white,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: _openApplyLeave,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
+            child: GestureDetector(
+              onTap: _openApplyLeave,
+              child: Container(
+                padding: EdgeInsets.all(6.w),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.add, color: AppColors.primary),
+              ),
+            ),
           ),
+          // IconButton(
+          //   icon: const Icon(Icons.add, color: AppColors.primary),
+          //   onPressed: _openApplyLeave,
+          // ),
         ],
       ),
       body: _loading
           ? const SingleChildScrollView(
               padding: EdgeInsets.all(16),
-              child: AppShimmer(child: ListShimmer(itemCount: 5, withBadge: true)),
+              child: AppShimmer(
+                child: ListShimmer(itemCount: 5, withBadge: true),
+              ),
             )
           : _leaves.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _fetchLeaves,
-                  child: ListView.separated(
-                    padding: EdgeInsets.all(16.w),
-                    itemCount: _leaves.length,
-                    separatorBuilder: (_, __) => SizedBox(height: 12.h),
-                    itemBuilder: (context, index) {
-                      final l = _leaves[index];
-                      return _buildLeaveCard(l);
-                    },
-                  ),
-                ),
+          ? _buildEmptyState()
+          : RefreshIndicator(
+              onRefresh: _fetchLeaves,
+              child: ListView.separated(
+                padding: EdgeInsets.all(16.w),
+                itemCount: _leaves.length,
+                separatorBuilder: (_, __) => SizedBox(height: 12.h),
+                itemBuilder: (context, index) {
+                  final l = _leaves[index];
+                  return _buildLeaveCard(l);
+                },
+              ),
+            ),
     );
   }
 
@@ -129,19 +150,6 @@ class _LeaveListScreenState extends State<LeaveListScreen> {
               textAlign: TextAlign.center,
             ),
             SizedBox(height: 28.h),
-            ElevatedButton.icon(
-              onPressed: _openApplyLeave,
-              icon: const Icon(Icons.add),
-              label: Text('Apply Leave'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 14.h),
-              ),
-            ),
           ],
         ),
       ),
@@ -193,13 +201,19 @@ class _LeaveListScreenState extends State<LeaveListScreen> {
                 SizedBox(height: 4.h),
                 Text(
                   '${l.fromDate}  →  ${l.toDate}',
-                  style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 if (l.reason != null && l.reason!.isNotEmpty) ...[
                   SizedBox(height: 4.h),
                   Text(
                     l.reason!,
-                    style: TextStyle(fontSize: 12.sp, color: AppColors.textLight),
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: AppColors.textLight,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

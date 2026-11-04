@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../model/user/user_model.dart';
 import '../storage/local_storage.dart';
+import '../master_data/master_data_cache_store.dart';
+import '../master_data/master_data_state.dart';
 
 class SessionController {
   final LocalStorage storage = LocalStorage();
@@ -17,10 +19,13 @@ class SessionController {
   static int? companyId;
   static bool faceRegistered = false;
 
-  SessionController._internal() { isLogin = false; }
+  SessionController._internal() {
+    isLogin = false;
+  }
   factory SessionController() => _session;
 
   Future<void> saveUserInPreference(UserModel user) async {
+    MasterDataState.current.value = null;
     token = user.token;
     refreshToken = user.refreshToken;
     expiresAt = user.expiresAt;
@@ -38,6 +43,8 @@ class SessionController {
     await storage.setValue('faceRegistered', user.faceRegistered.toString());
     if (user.companyId != null) {
       await storage.setValue('companyId', user.companyId.toString());
+    } else {
+      await storage.clearValue('companyId');
     }
     await storage.setValue('isLogin', 'true');
     isLogin = true;
@@ -66,7 +73,10 @@ class SessionController {
       isLogin = login?.toString() == 'true' && token!.isNotEmpty;
     } catch (e, st) {
       isLogin = false;
-      if (kDebugMode) { debugPrint('getUserFromPreference failed: $e'); debugPrintStack(stackTrace: st); }
+      if (kDebugMode) {
+        debugPrint('getUserFromPreference failed: $e');
+        debugPrintStack(stackTrace: st);
+      }
     }
   }
 
@@ -75,7 +85,11 @@ class SessionController {
     return DateTime.now().millisecondsSinceEpoch > expiresAt! - 60000;
   }
 
-  Future<void> updateTokens(String newAccess, String newRefresh, int newExpires) async {
+  Future<void> updateTokens(
+    String newAccess,
+    String newRefresh,
+    int newExpires,
+  ) async {
     token = newAccess;
     refreshToken = newRefresh;
     expiresAt = newExpires;
@@ -85,6 +99,13 @@ class SessionController {
   }
 
   Future<void> clearSession() async {
+    MasterDataState.current.value = null;
+    try {
+      await MasterDataCacheStore().clearForUser(userId);
+    } catch (e) {
+      debugPrint('Could not clear master-data cache: $e');
+    }
+    await storage.clearValue('faceRegistered');
     await storage.clearValue('token');
     await storage.clearValue('refreshToken');
     await storage.clearValue('expiresAt');
@@ -93,8 +114,14 @@ class SessionController {
     await storage.clearValue('userId');
     await storage.clearValue('companyId');
     await storage.clearValue('isLogin');
-    token = null; refreshToken = null; expiresAt = null;
-    email = null; role = null; userId = null; companyId = null;
-    isLogin = false; faceRegistered = false;
+    token = null;
+    refreshToken = null;
+    expiresAt = null;
+    email = null;
+    role = null;
+    userId = null;
+    companyId = null;
+    isLogin = false;
+    faceRegistered = false;
   }
 }

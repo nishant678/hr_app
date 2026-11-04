@@ -93,7 +93,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   String _formatType(String type) {
-    return type.split('_').map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase()).join(' ');
+    return type
+        .split('_')
+        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .join(' ');
   }
 
   @override
@@ -104,32 +107,44 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         title: 'Expenses',
         showBackButton: Navigator.canPop(context),
         actions: [
-          IconButton(
-            icon: Icon(Icons.add, color: AppColors.primary, size: 24.sp),
-            onPressed: _openApplyExpense,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
+            child: GestureDetector(
+              onTap: _openApplyExpense,
+              child: Container(
+                padding: EdgeInsets.all(6.w),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.add, color: AppColors.primary),
+              ),
+            ),
           ),
         ],
       ),
       body: _loading
           ? const SingleChildScrollView(
               padding: EdgeInsets.all(16),
-              child: AppShimmer(child: ListShimmer(itemCount: 5, withBadge: true)),
+              child: AppShimmer(
+                child: ListShimmer(itemCount: 5, withBadge: true),
+              ),
             )
           : _expenses.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _fetchExpenses,
-                  child: ListView.separated(
-                    padding: EdgeInsets.all(16.w),
-                    itemCount: _expenses.length + 1,
-                    separatorBuilder: (_, __) => SizedBox(height: 12.h),
-                    itemBuilder: (context, index) {
-                      if (index == 0) return _buildSummaryCard();
-                      final expense = _expenses[index - 1];
-                      return _buildExpenseCard(expense);
-                    },
-                  ),
-                ),
+          ? _buildEmptyState()
+          : RefreshIndicator(
+              onRefresh: _fetchExpenses,
+              child: ListView.separated(
+                padding: EdgeInsets.all(16.w),
+                itemCount: _expenses.length + 1,
+                separatorBuilder: (_, __) => SizedBox(height: 12.h),
+                itemBuilder: (context, index) {
+                  if (index == 0) return _buildSummaryCard();
+                  final expense = _expenses[index - 1];
+                  return _buildExpenseCard(expense);
+                },
+              ),
+            ),
     );
   }
 
@@ -138,15 +153,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.receipt_long_outlined, size: 64.sp, color: AppColors.textSecondary),
+          Icon(
+            Icons.receipt_long_outlined,
+            size: 64.sp,
+            color: AppColors.textSecondary,
+          ),
           SizedBox(height: AppDimensions.paddingL),
           Text('No expenses yet', style: AppTextStyles.h3),
           SizedBox(height: AppDimensions.paddingS),
-          ElevatedButton.icon(
-            onPressed: _openApplyExpense,
-            icon: const Icon(Icons.add),
-            label: const Text('Apply Expense'),
-          ),
         ],
       ),
     );
@@ -154,8 +168,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   Widget _buildSummaryCard() {
     final total = _expenses.fold(0.0, (s, e) => s + e.amount);
-    final pending = _expenses.where((e) => e.status == 'PENDING').fold(0.0, (s, e) => s + e.amount);
-    final approved = _expenses.where((e) => e.status == 'APPROVED').fold(0.0, (s, e) => s + e.amount);
+    final pending = _expenses
+        .where((e) => e.status == 'PENDING')
+        .fold(0.0, (s, e) => s + e.amount);
+    final approved = _expenses
+        .where((e) => e.status == 'APPROVED')
+        .fold(0.0, (s, e) => s + e.amount);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(AppDimensions.paddingL),
@@ -166,7 +184,11 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       ),
       child: Column(
         children: [
-          _summaryRow('Total Expenses', '\$${total.toStringAsFixed(2)}', emphasize: true),
+          _summaryRow(
+            'Total Expenses',
+            '\$${total.toStringAsFixed(2)}',
+            emphasize: true,
+          ),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 12.h),
             child: Divider(height: 1, color: AppColors.divider),

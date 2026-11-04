@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hr_app/data/response/api_response.dart';
 import 'package:hr_app/repository/auth_api/auth_api_repository.dart';
 import 'package:hr_app/services/session_manager/session_controller.dart';
+import 'package:hr_app/services/master_data/master_data_service.dart';
 part 'login_events.dart';
 part 'login_states.dart';
 
@@ -33,6 +34,7 @@ class LoginBloc extends Bloc<LoginEvents, LoginStates> {
       'password': state.password,
     };
     emit(state.copyWith(loginApi: const ApiResponse.loading()));
+    bool sessionSaved = false;
 
     try {
       final value = await authApiRepository.loginApi(data);
@@ -41,9 +43,12 @@ class LoginBloc extends Bloc<LoginEvents, LoginStates> {
         return;
       }
       await SessionController().saveUserInPreference(value);
+      sessionSaved = true;
       await SessionController().getUserFromPreference();
+      await MasterDataService().sync();
       emit(state.copyWith(loginApi: const ApiResponse.completed('LOGIN')));
     } catch (e, st) {
+      if (sessionSaved) await SessionController().clearSession();
       if (kDebugMode) {
         debugPrint('Login failed: $e');
         debugPrintStack(stackTrace: st);

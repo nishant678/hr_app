@@ -10,7 +10,7 @@ import 'package:hr_app/configs/theme/app_dimensions.dart';
 import 'package:hr_app/configs/theme/app_text_styles.dart';
 import 'package:hr_app/model/attendance/attendance_model.dart';
 import 'package:hr_app/repository/attendance_api/attendance_http_api_repository.dart';
-import 'package:hr_app/view/face_checkin/face_check_in_screen.dart';
+import 'package:hr_app/services/face_attendance/attendance_action_service.dart';
 import 'package:intl/intl.dart';
 
 class AttendanceScreen extends StatefulWidget {
@@ -22,6 +22,8 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   final _attendanceRepo = AttendanceHttpApiRepository();
+  final _attendanceActions = AttendanceActionService();
+  bool _attendanceBusy = false;
   List<AttendanceModel> _records = [];
   bool _loading = true;
   int _selectedSegment = 0;
@@ -44,35 +46,38 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Future<void> _handleCheckIn() async {
-    final verified = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const FaceCheckInScreen()),
-    );
-    if (verified == true) {
-      _fetchRecords();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Check-in successful'), backgroundColor: Colors.green),
-        );
-      }
-    }
-  }
+  Future<void> _handleCheckIn() => _recordAttendance(isCheckOut: false);
+  Future<void> _handleCheckOut() => _recordAttendance(isCheckOut: true);
 
-  Future<void> _handleCheckOut() async {
-    final verified = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const FaceCheckInScreen(isCheckOut: true),
-      ),
-    );
-    if (verified == true) {
-      _fetchRecords();
+  Future<void> _recordAttendance({required bool isCheckOut}) async {
+    if (_attendanceBusy) return;
+    setState(() => _attendanceBusy = true);
+    try {
+      final recorded = await _attendanceActions.perform(
+        context,
+        isCheckOut: isCheckOut,
+      );
+      if (recorded) {
+        await _fetchRecords();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isCheckOut ? 'Check-out successful' : 'Check-in successful',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Check-out successful'), backgroundColor: Colors.green),
+          SnackBar(content: Text('$error'), backgroundColor: Colors.red),
         );
       }
+    } finally {
+      if (mounted) setState(() => _attendanceBusy = false);
     }
   }
 
@@ -87,7 +92,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   List<AttendanceModel> get _filteredRecords {
     if (_selectedSegment == 0) return _records;
-    if (_selectedSegment == 1) return _records.where((r) => r.status == 'PRESENT' || r.status == 'LATE').toList();
+    if (_selectedSegment == 1) {
+      return _records
+          .where((r) => r.status == 'PRESENT' || r.status == 'LATE')
+          .toList();
+    }
     return _records.where((r) => r.status == 'ABSENT').toList();
   }
 
@@ -164,10 +173,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 onChanged: (i) => setState(() => _selectedSegment = i),
               ),
               SizedBox(height: AppDimensions.paddingL),
-              Text('History', style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                'History',
+                style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w700),
+              ),
               SizedBox(height: AppDimensions.paddingM),
               if (_loading)
-                const AppShimmer(child: ListShimmer(itemCount: 4, withBadge: true))
+                const AppShimmer(
+                  child: ListShimmer(itemCount: 4, withBadge: true),
+                )
               else if (_filteredRecords.isEmpty)
                 _buildEmptyState()
               else
@@ -189,7 +203,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Widget _buildTodayCard(AttendanceModel? today, bool isCheckedIn, bool isCheckedOut) {
+  Widget _buildTodayCard(
+    AttendanceModel? today,
+    bool isCheckedIn,
+    bool isCheckedOut,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(AppDimensions.paddingL),
@@ -214,14 +232,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           if (isCheckedIn) ...[
             Text(
               'Check-in: ${_fmtTime(today!.checkInTime)}',
-              style: TextStyle(color: Colors.white, fontSize: 15.sp, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             if (today.checkOutTime != null)
               Text(
                 'Check-out: ${_fmtTime(today.checkOutTime)}',
                 style: TextStyle(color: Colors.white70, fontSize: 14.sp),
               ),
-            if (today.locationAddress != null && today.locationAddress!.isNotEmpty)
+            if (today.locationAddress != null &&
+                today.locationAddress!.isNotEmpty)
               Padding(
                 padding: EdgeInsets.only(top: 4.h),
                 child: Row(
@@ -231,7 +254,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     Expanded(
                       child: Text(
                         today.locationAddress!,
-                        style: TextStyle(color: Colors.white60, fontSize: 11.sp),
+                        style: TextStyle(
+                          color: Colors.white60,
+                          fontSize: 11.sp,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -248,7 +274,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ),
               child: Text(
                 _statusLabel(today.status),
-                style: TextStyle(color: Colors.white, fontSize: 12.sp, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             SizedBox(height: 12.h),
@@ -256,29 +286,48 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _handleCheckOut,
+                  onPressed: _attendanceBusy ? null : _handleCheckOut,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.dashboardQuickExpenseCoral,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
                     padding: EdgeInsets.symmetric(vertical: 14.h),
                   ),
-                  child: Text('CHECK OUT', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.sp)),
+                  child: Text(
+                    _attendanceBusy ? 'PROCESSING…' : 'CHECK OUT',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.sp,
+                    ),
+                  ),
                 ),
               ),
           ] else ...[
-            Text('Not checked in yet', style: TextStyle(color: Colors.white60, fontSize: 15.sp)),
+            Text(
+              'Not checked in yet',
+              style: TextStyle(color: Colors.white60, fontSize: 15.sp),
+            ),
             SizedBox(height: 12.h),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _handleCheckIn,
-                icon: const Icon(Icons.camera_alt, color: Colors.white),
-                label: Text('CHECK IN WITH FACE',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.sp, color: Colors.white)),
+                onPressed: _attendanceBusy ? null : _handleCheckIn,
+                icon: const Icon(Icons.login, color: Colors.white),
+                label: Text(
+                  _attendanceBusy ? 'PROCESSING…' : 'CHECK IN',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.sp,
+                    color: Colors.white,
+                  ),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.dashboardClockInGreen,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
                   padding: EdgeInsets.symmetric(vertical: 14.h),
                 ),
               ),
@@ -295,9 +344,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         padding: EdgeInsets.symmetric(vertical: 40.h),
         child: Column(
           children: [
-            Icon(Icons.event_note_outlined, size: 48.sp, color: AppColors.textSecondary),
+            Icon(
+              Icons.event_note_outlined,
+              size: 48.sp,
+              color: AppColors.textSecondary,
+            ),
             SizedBox(height: AppDimensions.paddingM),
-            Text('No records found', style: AppTextStyles.bodyM.copyWith(color: AppColors.textSecondary)),
+            Text(
+              'No records found',
+              style: AppTextStyles.bodyM.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
           ],
         ),
       ),
@@ -305,7 +363,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _buildRecordCard(AttendanceModel record) {
-    final addressText = record.locationAddress != null && record.locationAddress!.isNotEmpty
+    final addressText =
+        record.locationAddress != null && record.locationAddress!.isNotEmpty
         ? record.locationAddress!
         : null;
     final subtitleText = record.checkInTime != null
@@ -315,10 +374,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return Column(
       children: [
         SpecListTile(
-          leading: _iconBubble(_typeIcon(record.status), _statusColor(record.status)),
+          leading: _iconBubble(
+            _typeIcon(record.status),
+            _statusColor(record.status),
+          ),
           title: _formatDate(record.date),
-          subtitle: addressText != null ? '$subtitleText\n$addressText' : subtitleText,
-          trailingPrimary: record.hoursWorked != null ? '${record.hoursWorked!.toStringAsFixed(1)}h' : '—',
+          subtitle: addressText != null
+              ? '$subtitleText\n$addressText'
+              : subtitleText,
+          trailingPrimary: record.hoursWorked != null
+              ? '${record.hoursWorked!.toStringAsFixed(1)}h'
+              : '—',
           trailingBadge: _statusLabel(record.status),
           badgeColor: _statusColor(record.status),
         ),

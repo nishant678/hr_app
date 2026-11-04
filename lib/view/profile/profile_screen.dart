@@ -246,9 +246,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(() => _profile = updated);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Profile photo aur attendance selfie register ho gayi',
+              updated.faceRegistered
+                  ? 'Profile photo aur attendance selfie register ho gayi'
+                  : 'Profile photo update ho gayi',
             ),
           ),
         );

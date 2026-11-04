@@ -11,6 +11,8 @@ import 'package:hr_app/view/expense/expense_screen.dart';
 import 'package:hr_app/view/leave/apply_leave_screen.dart';
 import 'package:hr_app/view/profile/profile_screen.dart';
 import 'package:hr_app/view/salary_slip/salary_slip_screen.dart';
+import 'package:hr_app/services/master_data/master_data_state.dart';
+import 'sync_master_data_button.dart';
 
 class AppDrawer extends StatelessWidget {
   final UserProfileModel? profile;
@@ -20,6 +22,14 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: MasterDataState.current,
+      builder: (context, masterData, child) =>
+          _buildDrawer(context, masterData?.taskEnabled == true),
+    );
+  }
+
+  Widget _buildDrawer(BuildContext context, bool taskEnabled) {
     return SafeArea(
       top: false,
       bottom: true,
@@ -117,12 +127,13 @@ class AppDrawer extends StatelessWidget {
                       );
                     });
                   }),
-                  _menuItem(
-                    context,
-                    Icons.task_alt_outlined,
-                    'Tasks',
-                    () => Navigator.pop(context),
-                  ),
+                  if (taskEnabled)
+                    _menuItem(
+                      context,
+                      Icons.task_alt_outlined,
+                      'Tasks',
+                      () => Navigator.pop(context),
+                    ),
                   _menuItem(
                     context,
                     Icons.calendar_today_outlined,
@@ -155,18 +166,24 @@ class AppDrawer extends StatelessWidget {
                 horizontal: AppDimensions.paddingL,
                 vertical: AppDimensions.paddingL,
               ),
-              child: _menuItem(
-                context,
-                Icons.logout,
-                'Logout',
-                () {
-                  Navigator.pop(context);
-                  if (onLogout != null) {
-                    Future.microtask(onLogout!);
-                  }
-                },
-                color: AppColors.dashboardQuickExpenseCoral,
-                boldText: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _menuItem(
+                    context,
+                    Icons.logout,
+                    'Logout',
+                    () {
+                      Navigator.pop(context);
+                      if (onLogout != null) {
+                        Future.microtask(onLogout!);
+                      }
+                    },
+                    color: AppColors.dashboardQuickExpenseCoral,
+                    boldText: true,
+                  ),
+                  const SyncMasterDataButton(),
+                ],
               ),
             ),
           ],
@@ -209,7 +226,8 @@ class AppDrawer extends StatelessWidget {
               child: CircleAvatar(
                 radius: 25.r,
                 backgroundImage:
-                    profile != null && AppUrl.resolve(profile!.profilePhoto).isNotEmpty
+                    profile != null &&
+                        AppUrl.resolve(profile!.profilePhoto).isNotEmpty
                     ? NetworkImage(AppUrl.resolve(profile!.profilePhoto!))
                     : const AssetImage('assets/profile_icon.png')
                           as ImageProvider,
