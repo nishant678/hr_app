@@ -18,16 +18,25 @@ class _LogInterceptor extends Interceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    log('[RES] ${response.statusCode} ${response.requestOptions.uri}',
-        name: 'API');
+    log(
+      '[RES] ${response.statusCode} ${response.requestOptions.uri}',
+      name: 'API',
+    );
     handler.next(response);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    log('[ERR] ${err.response?.statusCode} ${err.requestOptions.uri}',
-        name: 'API');
-    log('[ERR] ${err.message}', name: 'API', error: err.error, stackTrace: err.stackTrace);
+    log(
+      '[ERR] ${err.response?.statusCode} ${err.requestOptions.uri}',
+      name: 'API',
+    );
+    log(
+      '[ERR] ${err.message}',
+      name: 'API',
+      error: err.error,
+      stackTrace: err.stackTrace,
+    );
     handler.next(err);
   }
 }
@@ -35,16 +44,20 @@ class _LogInterceptor extends Interceptor {
 class NetworkApiService implements BaseApiServices {
   late final Dio _dio;
 
-  NetworkApiService() {
-    _dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      sendTimeout: const Duration(seconds: 30),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-    ));
+  NetworkApiService({Dio? dio}) {
+    _dio =
+        dio ??
+        Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 45),
+            sendTimeout: const Duration(seconds: 30),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+          ),
+        );
     _dio.interceptors.add(_LogInterceptor());
     _dio.interceptors.add(_AuthInterceptor());
     _dio.interceptors.add(_RefreshTokenInterceptor(_dio));
@@ -92,7 +105,11 @@ class NetworkApiService implements BaseApiServices {
         fileField: await MultipartFile.fromFile(filePath),
         if (fields != null) ...fields,
       });
-      final response = await _dio.post(url, data: formData);
+      final response = await _dio.post(
+        url,
+        data: formData,
+        options: Options(contentType: Headers.multipartFormDataContentType),
+      );
       return _returnResponse(response);
     } on DioException catch (e) {
       throw _handleDioError(e);
@@ -103,16 +120,13 @@ class NetworkApiService implements BaseApiServices {
     switch (response.statusCode) {
       case 200:
       case 201:
-      case 400:
         return response.data;
       case 401:
         throw UnauthorisedException(
           response.data?.toString() ?? 'Unauthorized',
         );
       case 404:
-        throw FetchDataException(
-          'Not found: ${response.requestOptions.uri}',
-        );
+        throw FetchDataException('Not found: ${response.requestOptions.uri}');
       case 500:
         throw FetchDataException(
           'Server error: ${response.data?.toString() ?? 'Internal server error'}',
@@ -134,7 +148,21 @@ class NetworkApiService implements BaseApiServices {
         return NoInternetException('');
       case DioExceptionType.badResponse:
         if (e.response != null) {
-          return _returnResponse(e.response!) as AppException;
+          final data = e.response!.data;
+          final message = data is Map
+              ? (data['message'] ??
+                        data['error'] ??
+                        data['detail'] ??
+                        'Request failed')
+                    .toString()
+              : 'Request failed (${e.response!.statusCode})';
+          if (e.response!.statusCode == 400 || e.response!.statusCode == 422) {
+            return BadRequestException(message);
+          }
+          if (e.response!.statusCode == 401 || e.response!.statusCode == 403) {
+            return UnauthorisedException(message);
+          }
+          return FetchDataException(message);
         }
         return FetchDataException('Bad response: ${e.message}');
       case DioExceptionType.cancel:
@@ -180,10 +208,12 @@ class _RefreshTokenInterceptor extends Interceptor {
       final baseUrl = err.requestOptions.baseUrl.isNotEmpty
           ? err.requestOptions.baseUrl
           : '${err.requestOptions.uri.scheme}://${err.requestOptions.uri.host}:${err.requestOptions.uri.port}';
-      final refreshDio = Dio(BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 10),
-      ));
+      final refreshDio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 10),
+        ),
+      );
       final refreshResp = await refreshDio.post(
         '/api/auth/refresh',
         data: {'refreshToken': rt},
@@ -193,10 +223,20 @@ class _RefreshTokenInterceptor extends Interceptor {
         final data = refreshResp.data;
         final newAccess = data['token']?.toString() ?? '';
         final newRefresh = data['refreshToken']?.toString() ?? '';
-        final newExpires = data['expiresAt'] is int ? data['expiresAt'] as int : 0;
-        await SessionController().updateTokens(newAccess, newRefresh, newExpires);
+        final newExpires = data['expiresAt'] is int
+            ? data['expiresAt'] as int
+            : 0;
+        await SessionController().updateTokens(
+          newAccess,
+          newRefresh,
+          newExpires,
+        );
 
         err.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
+        if (err.requestOptions.data is FormData) {
+          err.requestOptions.data = (err.requestOptions.data as FormData)
+              .clone();
+        }
         final response = await dio.fetch(err.requestOptions);
         handler.resolve(response);
       } else {

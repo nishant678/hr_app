@@ -68,6 +68,6 @@ class FaceAttendanceValidator {
       return const FaceCheckResult(ok: false, message: 'Aankhein khuli rakhein / Keep eyes open');
     }
 
-    return const FaceCheckResult(ok: true, message: 'Face verified');
+    return const FaceCheckResult(ok: true, message: 'Face ready — hold still');
   }
 }

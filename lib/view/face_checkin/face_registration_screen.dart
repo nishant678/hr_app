@@ -6,7 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hr_app/configs/components/shimmer_loading.dart';
 import 'package:hr_app/configs/theme/app_colors.dart';
 import 'package:hr_app/configs/theme/app_dimensions.dart';
-import 'package:hr_app/repository/face_verify_api/face_verify_http_api_repository.dart';
+import 'package:hr_app/repository/profile_api/profile_http_api_repository.dart';
 import 'package:hr_app/services/face_attendance/face_attendance_validator.dart';
 import 'package:hr_app/services/face_attendance/ml_camera_input.dart';
 import 'package:hr_app/services/session_manager/session_controller.dart';
@@ -20,7 +20,7 @@ class FaceRegistrationScreen extends StatefulWidget {
 
 class _FaceRegistrationScreenState extends State<FaceRegistrationScreen> {
   FaceDetector? _detector;
-  final _repo = FaceVerifyHttpApiRepository();
+  final _repo = ProfileHttpApiRepository();
   CameraController? _controller;
   CameraDescription? _cameraDesc;
   bool _init = true,
@@ -208,7 +208,7 @@ class _FaceRegistrationScreenState extends State<FaceRegistrationScreen> {
     try {
       if (ctrl.value.isStreamingImages) await ctrl.stopImageStream();
       final shot = await ctrl.takePicture();
-      await _repo.registerFace(shot.path);
+      await _repo.updateProfilePhoto(shot.path);
       _completed = true;
       SessionController.faceRegistered = true;
       if (mounted) {
@@ -224,6 +224,7 @@ class _FaceRegistrationScreenState extends State<FaceRegistrationScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       _capturing = false;
       _hint = 'Register failed: $e';
       ScaffoldMessenger.of(context).showSnackBar(

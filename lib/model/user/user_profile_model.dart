@@ -11,6 +11,7 @@ class UserProfileModel {
   final String? designationName;
   final String? departmentName;
   final String? profilePhoto;
+  final bool faceRegistered;
   final String? dateOfJoining;
   final String? employmentType;
   final String? workLocation;
@@ -42,6 +43,7 @@ class UserProfileModel {
     this.designationName,
     this.departmentName,
     this.profilePhoto,
+    this.faceRegistered = false,
     this.dateOfJoining,
     this.employmentType,
     this.workLocation,
@@ -67,7 +69,9 @@ class UserProfileModel {
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
     return UserProfileModel(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
       companyId: json['companyId'] is int
           ? json['companyId']
           : int.tryParse(json['companyId']?.toString() ?? ''),
@@ -81,6 +85,7 @@ class UserProfileModel {
       designationName: json['designationName']?.toString(),
       departmentName: json['departmentName']?.toString(),
       profilePhoto: json['profilePhoto']?.toString(),
+      faceRegistered: json['faceRegistered'] == true,
       dateOfJoining: json['dateOfJoining']?.toString(),
       employmentType: json['employmentType']?.toString(),
       workLocation: json['workLocation']?.toString(),

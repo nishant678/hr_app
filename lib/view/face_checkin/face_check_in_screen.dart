@@ -21,12 +21,14 @@ class FaceCheckInScreen extends StatefulWidget {
   final double? latitude, longitude;
   final String? locationAddress;
   final bool isCheckOut;
+  final bool captureOnly;
   const FaceCheckInScreen({
     super.key,
     this.latitude,
     this.longitude,
     this.locationAddress,
     this.isCheckOut = false,
+    this.captureOnly = false,
   });
   @override
   State<FaceCheckInScreen> createState() => _FaceCheckInScreenState();
@@ -225,36 +227,6 @@ class _FaceCheckInScreenState extends State<FaceCheckInScreen> {
     return Size(720, 1280);
   }
 
-  double? _blurScore(Uint8List bytes) {
-    try {
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) return null;
-      final gray = img.grayscale(decoded);
-      final w = 320;
-      final h = (w * gray.height / gray.width).round();
-      final small = img.copyResize(gray, width: w, height: h);
-      double sum = 0, count = 0;
-      for (int y = 1; y < small.height - 1; y++) {
-        for (int x = 1; x < small.width - 1; x++) {
-          final p = small.getPixel(x, y);
-          final gv = img.getLuminance(p);
-          final laplacian =
-              (img.getLuminance(small.getPixel(x - 1, y)) +
-                      img.getLuminance(small.getPixel(x + 1, y)) +
-                      img.getLuminance(small.getPixel(x, y - 1)) +
-                      img.getLuminance(small.getPixel(x, y + 1)) -
-                      4 * gv)
-                  .abs();
-          sum += laplacian * laplacian;
-          count++;
-        }
-      }
-      return count > 0 ? sum / count : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   Map<String, String> _deviceInfoMap() {
     try {
       return {
@@ -314,40 +286,20 @@ class _FaceCheckInScreenState extends State<FaceCheckInScreen> {
         return;
       }
 
-      final bs = _blurScore(bytes);
-      if (bs != null && bs < 120) {
-        setState(() {
-          _hint = 'Blurry — hold steady (sharpness $bs)';
-          _capturing = false;
-        });
-        await ctrl.startImageStream(_onCameraImage);
+      if (widget.captureOnly) {
+        _completed = true;
+        if (mounted) Navigator.of(context).pop(path);
         return;
       }
 
       setState(
         () => _hint = widget.isCheckOut ? 'Checking out…' : 'Checking in…',
       );
-      bool registered = false;
-      try {
-        registered = await _faceVerifyRepo.isFaceRegistered();
-      } catch (_) {
-        registered = false;
-      }
+      final registered = await _faceVerifyRepo.isFaceRegistered();
       if (!registered) {
-        try {
-          await _faceVerifyRepo.registerFace(path);
-        } catch (e) {
-          if (!mounted || _completed) return;
-          setState(() {
-            _hint = 'Register failed: $e';
-            _capturing = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$e'), backgroundColor: Colors.red),
-          );
-          await ctrl.startImageStream(_onCameraImage);
-          return;
-        }
+        throw Exception(
+          'Pehle Profile se apni selfie register karein. / Register your selfie in Profile first.',
+        );
       }
       if (widget.isCheckOut) {
         await _attendanceRepo.checkOut(faceImagePath: path);
@@ -386,10 +338,17 @@ class _FaceCheckInScreenState extends State<FaceCheckInScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(widget.isCheckOut ? 'Check-out' : 'Check-in'),
+        title: Text(
+          widget.captureOnly
+              ? 'Register Profile Selfie'
+              : widget.isCheckOut
+              ? 'Check-out'
+              : 'Check-in',
+        ),
         leading: IconButton(
           icon: Icon(Icons.close),
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () =>
+              Navigator.pop(context, widget.captureOnly ? null : false),
         ),
       ),
       body: _buildBody(),
