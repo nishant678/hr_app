@@ -8,9 +8,13 @@ import 'package:hr_app/configs/components/shimmer_loading.dart';
 import 'package:hr_app/configs/theme/app_colors.dart';
 import 'package:hr_app/configs/theme/app_dimensions.dart';
 import 'package:hr_app/configs/theme/app_text_styles.dart';
+import 'package:hr_app/model/announcement/announcement_model.dart';
 import 'package:hr_app/model/attendance/attendance_model.dart';
+import 'package:hr_app/repository/announcement_api/announcement_http_api_repository.dart';
 import 'package:hr_app/repository/attendance_api/attendance_http_api_repository.dart';
 import 'package:hr_app/services/location/address_service.dart';
+import 'package:hr_app/utils/app_url.dart';
+import 'package:hr_app/view/announcement/announcement_screen.dart';
 import 'package:hr_app/view/attendance/attendance_screen.dart';
 import 'package:hr_app/view/expense/expense_screen.dart';
 import 'package:hr_app/services/face_attendance/attendance_action_service.dart';
@@ -29,12 +33,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _attendanceRepo = AttendanceHttpApiRepository();
+  final _announcementRepo = AnnouncementHttpApiRepository();
   final _addressService = AddressService();
   final _attendanceActions = AttendanceActionService();
   bool _attendanceBusy = false;
 
   AttendanceModel? _todayRecord;
   bool _loadingAttendance = true;
+  List<AnnouncementModel> _announcements = [];
+  bool _loadingAnnouncements = true;
   String _currentAddress = '';
   double? _currentLat;
   double? _currentLng;
@@ -44,6 +51,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     context.read<HomeBloc>().add(const LoadHomeData());
     _fetchTodayAttendance();
+    _fetchAnnouncements();
+  }
+
+  Future<void> _fetchAnnouncements({bool forceRefresh = false}) async {
+    if (mounted) setState(() => _loadingAnnouncements = true);
+    try {
+      final list = await _announcementRepo.getActiveAnnouncements(
+        limit: 5,
+        forceRefresh: forceRefresh,
+      );
+      if (mounted) {
+        setState(() {
+          _announcements = list;
+          _loadingAnnouncements = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingAnnouncements = false);
+    }
   }
 
   Future<void> _fetchTodayAttendance() async {
@@ -151,29 +177,40 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _buildHeader(),
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppDimensions.paddingL,
-                      vertical: AppDimensions.paddingL,
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await Future.wait([
+                  _fetchTodayAttendance(),
+                  _fetchAnnouncements(forceRefresh: true),
+                ]);
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppDimensions.paddingL,
+                        vertical: AppDimensions.paddingL,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildClockInCard(),
+                          SizedBox(height: AppDimensions.paddingXXL),
+                          _buildQuickActions(),
+                          SizedBox(height: AppDimensions.paddingXXL),
+                          _buildAnnouncementsSection(),
+                          SizedBox(height: AppDimensions.paddingXXL),
+                          _buildFirstSummaryCard(),
+                          SizedBox(height: AppDimensions.paddingL),
+                          _buildSecondSummaryCard(),
+                        ],
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildClockInCard(),
-                        SizedBox(height: AppDimensions.paddingXXL),
-                        _buildQuickActions(),
-                        SizedBox(height: AppDimensions.paddingXXL),
-                        _buildFirstSummaryCard(),
-                        SizedBox(height: AppDimensions.paddingL),
-                        _buildSecondSummaryCard(),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -215,16 +252,56 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              Container(
-                padding: EdgeInsets.all(6.w),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.notifications_none,
-                  color: AppColors.primary,
-                  size: 24.sp,
+              GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AnnouncementScreen(),
+                    ),
+                  ).then((_) => _fetchAnnouncements(forceRefresh: true));
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(6.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.notifications_none,
+                        color: AppColors.primary,
+                        size: 24.sp,
+                      ),
+                    ),
+                    if (_announcements.isNotEmpty)
+                      Positioned(
+                        right: -2.w,
+                        top: -2.h,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 5.w,
+                            vertical: 1.h,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.navBadge,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            _announcements.length > 9
+                                ? '9+'
+                                : '${_announcements.length}',
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontSize: 9.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -556,6 +633,224 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementsSection() {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(12.r),
+        boxShadow: SpecShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppDimensions.paddingM,
+              14.h,
+              AppDimensions.paddingM,
+              10.h,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.campaign_outlined,
+                      color: AppColors.primary,
+                      size: 20.sp,
+                    ),
+                    SizedBox(width: 8.w),
+                    Text(
+                      'Announcements',
+                      style: AppTextStyles.labelL.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AnnouncementScreen(),
+                    ),
+                  ).then((_) => _fetchAnnouncements(forceRefresh: true)),
+                  child: Text(
+                    'View All',
+                    style: AppTextStyles.labelS.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _summaryDivider(),
+          if (_loadingAnnouncements)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: AppShimmer(child: SummaryCardShimmer()),
+            )
+          else if (_announcements.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppDimensions.paddingM,
+                vertical: 16.h,
+              ),
+              child: Text(
+                'No active announcements for your company.',
+                style: AppTextStyles.bodyS.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          else
+            ..._announcements.take(3).map((item) {
+              final resolvedImg = AppUrl.resolve(item.imageUrl);
+              return InkWell(
+                onTap: () => _showAnnouncementSheet(item),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppDimensions.paddingM,
+                        vertical: 11.h,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (resolvedImg.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8.r),
+                              child: Image.network(
+                                resolvedImg,
+                                width: 44.w,
+                                height: 44.w,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _squareIcon(
+                                  item.pinned
+                                      ? Icons.push_pin
+                                      : Icons.notifications_active_outlined,
+                                  item.pinned
+                                      ? AppColors.error
+                                      : AppColors.primary,
+                                ),
+                              ),
+                            )
+                          else
+                            _squareIcon(
+                              item.pinned
+                                  ? Icons.push_pin
+                                  : Icons.notifications_active_outlined,
+                              item.pinned ? AppColors.error : AppColors.primary,
+                            ),
+                          SizedBox(width: AppDimensions.paddingM),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title.isNotEmpty
+                                      ? item.title
+                                      : 'Company Announcement',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.labelM.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                SizedBox(height: 3.h),
+                                Text(
+                                  item.content.isNotEmpty
+                                      ? item.content
+                                      : 'Tap to view announcement image',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.bodyS.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _summaryDivider(),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  void _showAnnouncementSheet(AnnouncementModel item) {
+    final resolvedImg = AppUrl.resolve(item.imageUrl);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.all(AppDimensions.paddingL),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (item.title.isNotEmpty)
+                Text(
+                  item.title,
+                  style: AppTextStyles.h3.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              SizedBox(height: 6.h),
+              Text(
+                'By ${item.createdByName}',
+                style: AppTextStyles.bodyS.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              if (resolvedImg.isNotEmpty) ...[
+                SizedBox(height: 12.h),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: Image.network(
+                    resolvedImg,
+                    width: double.infinity,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+              if (item.content.isNotEmpty) ...[
+                SizedBox(height: 12.h),
+                Text(
+                  item.content,
+                  style: AppTextStyles.bodyM.copyWith(
+                    color: AppColors.textPrimary,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+              SizedBox(height: 16.h),
+            ],
           ),
         ),
       ),

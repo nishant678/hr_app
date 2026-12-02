@@ -5,6 +5,7 @@ import 'package:hr_app/configs/theme/app_dimensions.dart';
 import 'package:hr_app/configs/theme/app_text_styles.dart';
 import 'package:hr_app/model/user/user_profile_model.dart';
 import 'package:hr_app/utils/app_url.dart';
+import 'package:hr_app/view/announcement/announcement_screen.dart';
 import 'package:hr_app/view/asset/asset_screen.dart';
 import 'package:hr_app/view/attendance/attendance_screen.dart';
 import 'package:hr_app/view/expense/expense_screen.dart';
@@ -127,6 +128,22 @@ class AppDrawer extends StatelessWidget {
                       );
                     });
                   }),
+                  _menuItem(
+                    context,
+                    Icons.campaign_outlined,
+                    'Announcements',
+                    () {
+                      Navigator.pop(context);
+                      Future.microtask(() {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AnnouncementScreen(),
+                          ),
+                        );
+                      });
+                    },
+                  ),
                   if (taskEnabled)
                     _menuItem(
                       context,

@@ -20,6 +20,9 @@ class AppUrl {
       '$baseUrl/api/employee/profile/photo';
   static String faceStatusEndPoint = '$baseUrl/api/face/status';
   static String faceRegisterEndPoint = '$baseUrl/api/face/register';
+  static String announcementsEndPoint = '$baseUrl/api/announcements';
+  static String activeAnnouncementsEndPoint =
+      '$baseUrl/api/announcements/active';
 
   static String resolve(String? path) {
     if (path == null || path.isEmpty) return '';
