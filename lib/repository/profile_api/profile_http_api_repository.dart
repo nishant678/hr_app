@@ -11,9 +11,22 @@ class ProfileHttpApiRepository implements ProfileApiRepository {
   Future<UserProfileModel> getProfile() async {
     final response = await _apiServices.getApi(AppUrl.profileEndPoint);
     if (response is Map && response['data'] is Map) {
-      return UserProfileModel.fromJson(response['data'] as Map<String, dynamic>);
+      return UserProfileModel.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
     }
     throw Exception('Failed to fetch profile');
+  }
+
+  @override
+  Future<UserProfileModel> updateProfile(Map<String, String> fields) async {
+    final response = await _apiServices.putApi(AppUrl.profileEndPoint, fields);
+    if (response is Map && response['data'] is Map) {
+      return UserProfileModel.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
+    }
+    throw Exception('Failed to update profile');
   }
 
   @override
@@ -24,7 +37,9 @@ class ProfileHttpApiRepository implements ProfileApiRepository {
       fileField: 'image',
     );
     if (response is Map && response['data'] is Map) {
-      return UserProfileModel.fromJson(response['data'] as Map<String, dynamic>);
+      return UserProfileModel.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
     }
     throw Exception('Failed to update profile photo');
   }

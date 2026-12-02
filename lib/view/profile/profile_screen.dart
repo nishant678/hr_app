@@ -8,6 +8,7 @@ import 'package:hr_app/model/user/user_profile_model.dart';
 import 'package:hr_app/repository/profile_api/profile_http_api_repository.dart';
 import 'package:hr_app/services/session_manager/session_controller.dart';
 import 'package:hr_app/utils/app_url.dart';
+import 'package:hr_app/view/profile/edit_profile_screen.dart';
 import 'package:hr_app/view/profile/selfie_capture_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -112,6 +113,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           _buildHeader(profile),
+          if (const {'EMPLOYEE', 'COMPANY_ADMIN'}.contains(profile.role))
+            OutlinedButton.icon(
+              onPressed: _updatingPhoto ? null : () => _editProfile(profile),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit Profile'),
+            ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
             child: Column(
@@ -164,6 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ]),
                 ],
                 if (profile.currentAddress != null ||
+                    profile.permanentAddress != null ||
                     profile.education != null) ...[
                   SizedBox(height: AppDimensions.paddingXL),
                   _buildSection('Personal', [
@@ -226,6 +234,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       },
     );
+  }
+
+  Future<void> _editProfile(UserProfileModel profile) async {
+    final updated = await Navigator.of(context).push<UserProfileModel>(
+      MaterialPageRoute(
+        builder: (_) =>
+            EditProfileScreen(profile: profile, repository: _profileRepo),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _profile = updated);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Profile updated')));
   }
 
   Future<void> _takeAndUploadSelfie() async {
