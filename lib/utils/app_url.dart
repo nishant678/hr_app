@@ -1,7 +1,7 @@
 class AppUrl {
   static String get masterDataEndPoint => '$baseUrl/api/master-data';
-  static var baseUrl = 'http://10.33.252.61:8080';
-  // static var baseUrl = 'https://hr-spring-backend.onrender.com';
+  // static var baseUrl = 'http://19876543210.33.252.61:8080';
+  static var baseUrl = 'https://hr-spring-backend-d09c.onrender.com';
   static var loginEndPoint = '$baseUrl/api/auth/login';
   static var leavesEndPoint = '$baseUrl/api/leaves';
   static String myLeavesEndPoint = '$baseUrl/api/leaves/my';

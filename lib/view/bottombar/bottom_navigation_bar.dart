@@ -172,34 +172,34 @@ class _NavItem extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Icon(active ? activeIcon : icon, color: color, size: 24.sp),
-                if (badgeCount != null && badgeCount! > 0)
-                  Positioned(
-                    right: -6.w,
-                    top: -4.h,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 5.w,
-                        vertical: 1.h,
-                      ),
-                      constraints: BoxConstraints(
-                        minWidth: 16.w,
-                        minHeight: 16.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.navBadge,
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        badgeCount! > 9 ? '9+' : '$badgeCount',
-                        style: TextStyle(
-                          color: AppColors.white,
-                          fontSize: 9.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
+                // if (badgeCount != null && badgeCount! > 0)
+                //   Positioned(
+                //     right: -6.w,
+                //     top: -4.h,
+                //     child: Container(
+                //       padding: EdgeInsets.symmetric(
+                //         horizontal: 5.w,
+                //         vertical: 1.h,
+                //       ),
+                //       constraints: BoxConstraints(
+                //         minWidth: 16.w,
+                //         minHeight: 16.h,
+                //       ),
+                //       decoration: BoxDecoration(
+                //         color: AppColors.navBadge,
+                //         borderRadius: BorderRadius.circular(10.r),
+                //       ),
+                //       alignment: Alignment.center,
+                //       child: Text(
+                //         badgeCount! > 9 ? '9+' : '$badgeCount',
+                //         style: TextStyle(
+                //           color: AppColors.white,
+                //           fontSize: 9.sp,
+                //           fontWeight: FontWeight.w700,
+                //         ),
+                //       ),
+                //     ),
+                //   ),
               ],
             ),
             SizedBox(height: 4.h),
