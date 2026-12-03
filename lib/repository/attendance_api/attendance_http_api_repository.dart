@@ -1,3 +1,5 @@
+import 'package:geolocator/geolocator.dart';
+import 'package:hr_app/services/location/address_service.dart';
 import 'package:intl/intl.dart';
 import 'package:hr_app/data/network/base_api_services.dart';
 import 'package:hr_app/data/network/network_api_services.dart';
@@ -16,6 +18,19 @@ class AttendanceHttpApiRepository implements AttendanceApiRepository {
     String? locationAddress,
     Map<String, String>? deviceInfo,
   }) async {
+    if (latitude == null || longitude == null) {
+      final position = await _getCheckInPosition();
+      if (position != null) {
+        if (position.isMocked) {
+          throw Exception('Turn off mock location before checking in.');
+        }
+        latitude = position.latitude;
+        longitude = position.longitude;
+        locationAddress ??= await AddressService()
+            .getAddressFromPosition(position)
+            .timeout(const Duration(seconds: 3), onTimeout: () => null);
+      }
+    }
     final now = DateTime.now();
     final checkInTime = DateFormat('HH:mm:ss').format(now);
     final date = DateFormat('yyyy-MM-dd').format(now);
@@ -49,6 +64,29 @@ class AttendanceHttpApiRepository implements AttendanceApiRepository {
         return AttendanceModel.fromJson(response['data']);
       }
       throw Exception('Failed to check in');
+    }
+  }
+
+  Future<Position?> _getCheckInPosition() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return null;
+      }
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+    } on Exception {
+      // The server decides whether this company requires an office location.
+      return null;
     }
   }
 

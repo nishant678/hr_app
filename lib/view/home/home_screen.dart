@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:hr_app/bloc/home_bloc/home_bloc.dart';
 import 'package:hr_app/configs/components/design/spec_shadows.dart';
 import 'package:hr_app/configs/components/shimmer_loading.dart';
@@ -89,28 +88,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _fetchCurrentLocation() async {
-    try {
-      bool enabled = await Geolocator.isLocationServiceEnabled();
-      if (!enabled) return;
-
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.deniedForever) return;
-
-      Position pos = await Geolocator.getCurrentPosition();
-      _currentLat = pos.latitude;
-      _currentLng = pos.longitude;
-
-      final addr = await _addressService.getAddressFromPosition(pos);
-      if (mounted) {
-        setState(() => _currentAddress = addr ?? '');
-      }
-    } catch (_) {}
-  }
-
   Future<void> _handleCheckIn() => _recordAttendance(isCheckOut: false);
   Future<void> _handleCheckOut() => _recordAttendance(isCheckOut: true);
 
@@ -118,14 +95,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_attendanceBusy) return;
     setState(() => _attendanceBusy = true);
     try {
-      await _fetchCurrentLocation();
       if (!mounted) return;
       final recorded = await _attendanceActions.perform(
         context,
         isCheckOut: isCheckOut,
-        latitude: _currentLat,
-        longitude: _currentLng,
-        locationAddress: _currentAddress.isEmpty ? null : _currentAddress,
       );
       if (recorded) {
         await _fetchTodayAttendance();
@@ -312,11 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildClockInCard() {
-    final displayAddress =
-        _todayRecord?.locationAddress != null &&
-            _todayRecord!.locationAddress!.isNotEmpty
-        ? _todayRecord!.locationAddress!
-        : _currentAddress;
+    final displayAddress = _todayRecord?.locationAddress ?? '';
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -897,11 +866,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSecondSummaryCard() {
-    final displayAddress =
-        _todayRecord?.locationAddress != null &&
-            _todayRecord!.locationAddress!.isNotEmpty
-        ? _todayRecord!.locationAddress!
-        : _currentAddress;
+    final displayAddress = _todayRecord?.locationAddress ?? '';
     return _SummaryCardShell(
       trailingHeader: const SizedBox.shrink(),
       children: [
